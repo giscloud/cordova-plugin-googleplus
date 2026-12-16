@@ -208,9 +208,18 @@ public class GooglePlus extends CordovaPlugin {
         if (credential instanceof CustomCredential) {
             if (GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(credential.getType())) {
                 GoogleIdTokenCredential googleIdTokenCredential = GoogleIdTokenCredential.createFrom(((CustomCredential) credential).getData());
-                String token = googleIdTokenCredential.getIdToken();
 
-                String[] scopesArray = scopes.split(" ");
+                // Without scopes there is nothing to authorize: the ID token is all the caller needs
+                if (scopes == null || scopes.trim().isEmpty()) {
+                    try {
+                        savedCallbackContext.success(createReturnObject(googleIdTokenCredential));
+                    } catch (JSONException e) {
+                        savedCallbackContext.error("Trouble obtaining result, error: " + e.getMessage());
+                    }
+                    return;
+                }
+
+                String[] scopesArray = scopes.trim().split("\\s+");
                 List<Scope> requestedScopes = Arrays.stream(scopesArray)
                                                     .map(Scope::new)
                                                     .collect(Collectors.toList());
@@ -227,18 +236,13 @@ public class GooglePlus extends CordovaPlugin {
                             authorizationResult -> {
 
                             // Prepare the return object with the data that's available from the credential response
-                            JSONObject returnObject = new JSONObject();
+                            JSONObject returnObject;
                             try {
-                                returnObject.put("email", googleIdTokenCredential.getId());
-                                returnObject.put("idToken", googleIdTokenCredential.getIdToken());
+                                returnObject = createReturnObject(googleIdTokenCredential);
                                 returnObject.put("serverAuthCode", authorizationResult.getServerAuthCode());
-                                returnObject.put("userId", googleIdTokenCredential.getId());
-                                returnObject.put("displayName", googleIdTokenCredential.getDisplayName());
-                                returnObject.put("familyName", googleIdTokenCredential.getFamilyName());
-                                returnObject.put("givenName", googleIdTokenCredential.getGivenName());
-                                returnObject.put("imageUrl", googleIdTokenCredential.getProfilePictureUri());
-                            } catch (Exception e) {
+                            } catch (JSONException e) {
                                 savedCallbackContext.error("Trouble obtaining result, error: " + e.getMessage());
+                                return;
                             }
 
                             if (authorizationResult.hasResolution()) {
@@ -275,6 +279,18 @@ public class GooglePlus extends CordovaPlugin {
             Log.e(TAG, "Credential is not a GoogleIdTokenCredential");
             savedCallbackContext.error("Credential is not a GoogleIdTokenCredential");
         }
+    }
+
+    private JSONObject createReturnObject(GoogleIdTokenCredential credential) throws JSONException {
+        JSONObject returnObject = new JSONObject();
+        returnObject.put("email", credential.getId());
+        returnObject.put("idToken", credential.getIdToken());
+        returnObject.put("userId", credential.getId());
+        returnObject.put("displayName", credential.getDisplayName());
+        returnObject.put("familyName", credential.getFamilyName());
+        returnObject.put("givenName", credential.getGivenName());
+        returnObject.put("imageUrl", credential.getProfilePictureUri());
+        return returnObject;
     }
 
     @Override

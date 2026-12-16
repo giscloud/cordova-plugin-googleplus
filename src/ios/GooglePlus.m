@@ -44,7 +44,15 @@
 
     NSString *clientId = [self reverseUrlScheme:reversedClientId];
 
-    GIDConfiguration *config = [[GIDConfiguration alloc] initWithClientID:clientId];
+    // With a server client ID, Google issues the ID token for that web client (the token's "aud")
+    // instead of the iOS client, so a backend can verify it
+    NSDictionary *options = [command argumentAtIndex:0 withDefault:@{} andClass:[NSDictionary class]];
+    NSString *webClientId = options[@"webClientId"];
+    if (![webClientId isKindOfClass:[NSString class]] || webClientId.length == 0) {
+        webClientId = nil;
+    }
+
+    GIDConfiguration *config = [[GIDConfiguration alloc] initWithClientID:clientId serverClientID:webClientId];
 
     GIDSignIn.sharedInstance.configuration = config;
 
@@ -68,7 +76,7 @@
                            @"imageUrl"        : imageUrl ? imageUrl.absoluteString : [NSNull null],
                            };
 
-            CDVPluginResult * pluginResult = [CDVPluginResult resultWithStatus:CDVCommandStatus_OK messageAsString: [self toJSONString:result]];
+            CDVPluginResult * pluginResult = [CDVPluginResult resultWithStatus:CDVCommandStatus_OK messageAsDictionary:result];
             [self.commandDelegate sendPluginResult:pluginResult callbackId:self->_callbackId];
         }
     }];
